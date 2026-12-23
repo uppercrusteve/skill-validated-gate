@@ -1,4 +1,5 @@
 """validated_gate 的规则测试。全部在临时目录里造 fixture，不依赖仓库内容。"""
+
 import datetime as dt
 import json
 import os
@@ -42,7 +43,7 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(body, "name: x\n")
 
     def test_strips_matching_quotes_only(self):
-        meta, _ = vg.parse_frontmatter("---\nname: \"q\"\n---\n")
+        meta, _ = vg.parse_frontmatter('---\nname: "q"\n---\n')
         self.assertEqual(meta["name"], "q")
 
 
@@ -56,14 +57,22 @@ class RuleTest(unittest.TestCase):
 
     def run_meta(self, meta, run_evidence=False, max_age=180):
         d = make_skill(self.root, name="demo-skill", meta=meta)
-        return vg.inspect(d, today=TODAY, max_age_days=max_age, run_evidence=run_evidence)
+        return vg.inspect(
+            d, today=TODAY, max_age_days=max_age, run_evidence=run_evidence
+        )
 
     def codes(self, report):
         return [i["code"] for i in report["issues"]]
 
     def test_clean_skill_passes(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-12-01", "evidence": "proof.txt"})
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence": "proof.txt",
+            }
+        )
         self.assertEqual(r["verdict"], vg.V_PASS, r["issues"])
 
     def test_missing_frontmatter_blocks(self):
@@ -87,26 +96,47 @@ class RuleTest(unittest.TestCase):
         self.assertIn("V002", self.codes(r))
 
     def test_true_without_evidence_is_draft(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-12-01"})
+        r = self.run_meta(
+            {"name": "demo-skill", "validated": "true", "validated_at": "2026-12-01"}
+        )
         self.assertEqual(r["verdict"], vg.V_DRAFT)
         self.assertIn("V003", self.codes(r))
 
     def test_missing_evidence_file_blocks(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-12-01", "evidence": "ghost.txt"})
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence": "ghost.txt",
+            }
+        )
         self.assertEqual(r["verdict"], vg.V_BLOCK)
         self.assertIn("V004", self.codes(r))
 
     def test_stale_evidence_is_draft(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-01-01", "evidence": "proof.txt"}, max_age=30)
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-01-01",
+                "evidence": "proof.txt",
+            },
+            max_age=30,
+        )
         self.assertEqual(r["verdict"], vg.V_DRAFT)
         self.assertIn("V005", self.codes(r))
 
     def test_max_age_override_can_pass_old_evidence(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-01-01", "evidence": "proof.txt"}, max_age=9999)
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-01-01",
+                "evidence": "proof.txt",
+            },
+            max_age=9999,
+        )
         self.assertEqual(r["verdict"], vg.V_PASS, r["issues"])
 
     def test_unknown_status_blocks(self):
@@ -115,20 +145,38 @@ class RuleTest(unittest.TestCase):
         self.assertIn("V006", self.codes(r))
 
     def test_future_date_blocks(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2027-01-01", "evidence": "proof.txt"})
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2027-01-01",
+                "evidence": "proof.txt",
+            }
+        )
         self.assertEqual(r["verdict"], vg.V_BLOCK)
         self.assertIn("V007", self.codes(r))
 
     def test_unparsable_date_blocks(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026/12/01", "evidence": "proof.txt"})
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026/12/01",
+                "evidence": "proof.txt",
+            }
+        )
         self.assertEqual(r["verdict"], vg.V_BLOCK)
         self.assertIn("V007", self.codes(r))
 
     def test_name_mismatch_warns_but_stays_pass(self):
-        r = self.run_meta({"name": "other-name", "validated": "true",
-                           "validated_at": "2026-12-01", "evidence": "proof.txt"})
+        r = self.run_meta(
+            {
+                "name": "other-name",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence": "proof.txt",
+            }
+        )
         self.assertEqual(r["verdict"], vg.V_PASS)
         self.assertIn("W001", self.codes(r))
 
@@ -137,15 +185,27 @@ class RuleTest(unittest.TestCase):
         self.assertEqual(r["verdict"], vg.V_PASS, r["issues"])
 
     def test_evidence_cmd_success_kept(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-12-01", "evidence_cmd": "echo hi"},
-                          run_evidence=True)
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence_cmd": "echo hi",
+            },
+            run_evidence=True,
+        )
         self.assertEqual(r["verdict"], vg.V_PASS, r["issues"])
 
     def test_evidence_cmd_failure_blocks(self):
-        r = self.run_meta({"name": "demo-skill", "validated": "true",
-                           "validated_at": "2026-12-01", "evidence_cmd": "exit 3"},
-                          run_evidence=True)
+        r = self.run_meta(
+            {
+                "name": "demo-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence_cmd": "exit 3",
+            },
+            run_evidence=True,
+        )
         self.assertEqual(r["verdict"], vg.V_BLOCK)
         self.assertIn("V008", self.codes(r))
 
@@ -159,8 +219,16 @@ class CliTest(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_scan_exit_zero_when_clean(self):
-        make_skill(self.root, "a-skill", {"name": "a-skill", "validated": "true",
-                                          "validated_at": "2026-12-01", "evidence": "proof.txt"})
+        make_skill(
+            self.root,
+            "a-skill",
+            {
+                "name": "a-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence": "proof.txt",
+            },
+        )
         self.assertEqual(vg.main(["scan", self.root]), 0)
 
     def test_scan_exit_one_on_draft(self):
@@ -168,14 +236,23 @@ class CliTest(unittest.TestCase):
         self.assertEqual(vg.main(["scan", self.root]), 1)
 
     def test_scan_exit_two_on_block(self):
-        make_skill(self.root, "c-skill", {"name": "c-skill", "validated": "true",
-                                          "validated_at": "2026-12-01", "evidence": "ghost.txt"})
+        make_skill(
+            self.root,
+            "c-skill",
+            {
+                "name": "c-skill",
+                "validated": "true",
+                "validated_at": "2026-12-01",
+                "evidence": "ghost.txt",
+            },
+        )
         self.assertEqual(vg.main(["scan", self.root]), 2)
 
     def test_json_report_is_parsable(self):
         make_skill(self.root, "d-skill", {"name": "d-skill"})
         import contextlib
         import io
+
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             vg.main(["scan", self.root, "--json"])

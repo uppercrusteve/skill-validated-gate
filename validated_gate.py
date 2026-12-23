@@ -7,6 +7,7 @@
 设计取向：`validated: true` 是**声明**，不是**事实**。声明要成立必须同时
 满足三件事——有证据文件、有可执行证据命令（可选跑）、证据没过期。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,7 +41,7 @@ def _split_frontmatter(text: str):
         return None, text
     for i in range(1, len(lines)):
         if lines[i].strip() == "---":
-            return "\n".join(lines[1:i]), "\n".join(lines[i + 1:])
+            return "\n".join(lines[1:i]), "\n".join(lines[i + 1 :])
     return None, text
 
 
@@ -83,8 +84,13 @@ def _as_list(v) -> list:
     return [v]
 
 
-def evaluate(skill_dir: str, meta: dict, max_age_days: int = MAX_AGE_DEFAULT,
-             today: dt.date | None = None, run_evidence: bool = False):
+def evaluate(
+    skill_dir: str,
+    meta: dict,
+    max_age_days: int = MAX_AGE_DEFAULT,
+    today: dt.date | None = None,
+    run_evidence: bool = False,
+):
     """返回 (verdict, issues)。issues 是 (code, verdict, message) 列表。"""
     today = today or dt.date.today()
     issues: list = []
@@ -93,19 +99,29 @@ def evaluate(skill_dir: str, meta: dict, max_age_days: int = MAX_AGE_DEFAULT,
     if not status:
         issues.append(("V002", V_DRAFT, "frontmatter 没有 validated 位"))
     elif status not in STATUS_OK:
-        issues.append(("V006", V_BLOCK, f"validated 取值 '{status}' 不在 true/false/draft"))
+        issues.append(
+            ("V006", V_BLOCK, f"validated 取值 '{status}' 不在 true/false/draft")
+        )
     elif status in STATUS_TRUE:
         evidence = _as_list(meta.get("evidence"))
         cmd = str(meta.get("evidence_cmd") or "").strip()
         if not evidence and not cmd:
-            issues.append(("V003", V_DRAFT, "validated: true 但没写 evidence / evidence_cmd"))
+            issues.append(
+                ("V003", V_DRAFT, "validated: true 但没写 evidence / evidence_cmd")
+            )
         for p in evidence:
             if not os.path.exists(os.path.join(skill_dir, p)):
                 issues.append(("V004", V_BLOCK, f"证据文件不存在: {p}"))
         at = str(meta.get("validated_at") or "").strip()
         when = None
         if not DATE_RE.match(at):
-            issues.append(("V007", V_BLOCK, f"validated_at 缺失或格式不是 YYYY-MM-DD: {at or '(空)'}"))
+            issues.append(
+                (
+                    "V007",
+                    V_BLOCK,
+                    f"validated_at 缺失或格式不是 YYYY-MM-DD: {at or '(空)'}",
+                )
+            )
         else:
             try:
                 when = dt.date.fromisoformat(at)
@@ -115,16 +131,34 @@ def evaluate(skill_dir: str, meta: dict, max_age_days: int = MAX_AGE_DEFAULT,
             if when > today:
                 issues.append(("V007", V_BLOCK, f"validated_at 在未来: {at}"))
             elif (today - when).days > max_age_days:
-                issues.append(("V005", V_DRAFT,
-                               f"证据过期 {(today - when).days} 天 > 上限 {max_age_days}"))
+                issues.append(
+                    (
+                        "V005",
+                        V_DRAFT,
+                        f"证据过期 {(today - when).days} 天 > 上限 {max_age_days}",
+                    )
+                )
         if run_evidence and cmd:
-            proc = subprocess.run(cmd, shell=True, cwd=skill_dir, capture_output=True,
-                                  text=True, timeout=120, encoding="utf-8", errors="replace")
+            proc = subprocess.run(
+                cmd,
+                shell=True,
+                cwd=skill_dir,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                encoding="utf-8",
+                errors="replace",
+            )
             if proc.returncode != 0:
                 tail = (proc.stdout + proc.stderr).strip().splitlines()
-                issues.append(("V008", V_BLOCK,
-                               f"evidence_cmd 失败(exit {proc.returncode}): "
-                               f"{tail[-1][:60] if tail else '无输出'}"))
+                issues.append(
+                    (
+                        "V008",
+                        V_BLOCK,
+                        f"evidence_cmd 失败(exit {proc.returncode}): "
+                        f"{tail[-1][:60] if tail else '无输出'}",
+                    )
+                )
 
     name = str(meta.get("name") or "").strip()
     dirname = os.path.basename(skill_dir.rstrip("/\\"))
@@ -156,11 +190,15 @@ def inspect(skill_dir: str, **kw):
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
     except OSError as exc:
-        result["issues"] = [{"code": "V000", "verdict": V_BLOCK, "message": f"读不到 SKILL.md: {exc}"}]
+        result["issues"] = [
+            {"code": "V000", "verdict": V_BLOCK, "message": f"读不到 SKILL.md: {exc}"}
+        ]
         return result
     meta, _ = parse_frontmatter(text)
     if meta is None:
-        result["issues"] = [{"code": "V001", "verdict": V_BLOCK, "message": "没有 --- frontmatter 围栏"}]
+        result["issues"] = [
+            {"code": "V001", "verdict": V_BLOCK, "message": "没有 --- frontmatter 围栏"}
+        ]
         return result
     verdict, issues = evaluate(skill_dir, meta, **kw)
     result["verdict"] = verdict
@@ -170,14 +208,17 @@ def inspect(skill_dir: str, **kw):
 
 def find_skills(root: str):
     for base, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in {".git", "__pycache__", "node_modules"})
+        dirs[:] = sorted(
+            d for d in dirs if d not in {".git", "__pycache__", "node_modules"}
+        )
         if "SKILL.md" in files:
             yield base
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="validated_gate",
-                                 description="skill validated 位证据链检查器")
+    ap = argparse.ArgumentParser(
+        prog="validated_gate", description="skill validated 位证据链检查器"
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_scan = sub.add_parser("scan", help="扫一棵树")
@@ -186,7 +227,9 @@ def main(argv=None) -> int:
     p_check.add_argument("dir")
     for p in (p_scan, p_check):
         p.add_argument("--max-age-days", type=int, default=MAX_AGE_DEFAULT)
-        p.add_argument("--run-evidence", action="store_true", help="真的执行 evidence_cmd")
+        p.add_argument(
+            "--run-evidence", action="store_true", help="真的执行 evidence_cmd"
+        )
         p.add_argument("--json", action="store_true")
 
     args = ap.parse_args(argv)
@@ -201,24 +244,38 @@ def main(argv=None) -> int:
     else:
         targets = [args.dir]
 
-    reports = [inspect(t, max_age_days=args.max_age_days,
-                       run_evidence=args.run_evidence) for t in targets]
+    reports = [
+        inspect(t, max_age_days=args.max_age_days, run_evidence=args.run_evidence)
+        for t in targets
+    ]
     worst = V_PASS
     for r in reports:
         if _RANK[r["verdict"]] > _RANK[worst]:
             worst = r["verdict"]
 
     if args.json:
-        print(json.dumps({"summary": {v: sum(1 for r in reports if r["verdict"] == v)
-                                      for v in (V_PASS, V_DRAFT, V_BLOCK)},
-                          "results": reports}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {
+                    "summary": {
+                        v: sum(1 for r in reports if r["verdict"] == v)
+                        for v in (V_PASS, V_DRAFT, V_BLOCK)
+                    },
+                    "results": reports,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     else:
         for r in reports:
             print(f"[{r['verdict']:<5}] {r['path']}")
             for i in r["issues"]:
                 print(f"        {i['code']} {i['message']}")
-        tally = ", ".join(f"{v}={sum(1 for r in reports if r['verdict'] == v)}"
-                          for v in (V_PASS, V_DRAFT, V_BLOCK))
+        tally = ", ".join(
+            f"{v}={sum(1 for r in reports if r['verdict'] == v)}"
+            for v in (V_PASS, V_DRAFT, V_BLOCK)
+        )
         print(f"--- {tally}")
 
     return 2 if worst == V_BLOCK else 1 if worst == V_DRAFT else 0
